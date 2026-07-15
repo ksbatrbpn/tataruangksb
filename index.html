@@ -1,0 +1,2438 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>PETA INFORMASI TATA RUANG KABUPATEN SUMBAWA BARAT</title>
+    
+<style id="popup-fix-2026">
+.leaflet-popup-content hr{
+border:0 !important;
+height:1px;
+background:#d0d0d0;
+margin:10px 0;
+width:100%;
+box-sizing:border-box;
+}
+</style>
+
+
+<style id="popup-final-fix">
+.leaflet-popup-content{
+    margin: 12px 16px !important;
+    overflow:hidden !important;
+}
+.leaflet-popup-content hr{
+    border:0 !important;
+    height:1px !important;
+    background:#d6d6d6 !important;
+    margin:8px 0 !important;
+    width:100% !important;
+    max-width:100% !important;
+    display:block !important;
+}
+</style>
+
+</head>
+    <body>
+        <div id="map">
+        </div>
+
+<div style="
+position:absolute;
+top:10px;
+left:60px;
+z-index:9999;
+background:rgba(255,255,255,0.95);
+padding:8px 12px;
+border-radius:8px;
+box-shadow:0 2px 8px rgba(0,0,0,.25);
+font-family:Arial,sans-serif;
+">
+
+<div style="
+font-size:13px;
+font-weight:600;
+margin-bottom:4px;
+color:#333;
+">
+📂 Upload Data Analisis
+</div>
+
+<input
+type="file"
+id="uploadFile"
+accept=".kml,.zip">
+
+<div style="
+font-size:11px;
+color:#666;
+margin-top:4px;
+">
+Format: KML atau ZIP Shapefile
+</div>
+
+</div>
+
+<svg id="analysisConnector" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9998;"></svg>
+<div id="analysisPanel" style="position:absolute;top:120px;right:10px;z-index:9999;width:360px;max-height:75vh;overflow:auto;background:white;padding:12px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.3);display:none;font-family:Arial,sans-serif;font-size:13px;line-height:1.4;">
+<h3 style="margin-top:0">HASIL ANALISIS</h3><div id="analysisContent"></div><button id="downloadPdfBtn" style="margin-top:10px;width:100%;padding:8px;border:0;border-radius:6px;background:#2c7be5;color:white;font-weight:bold;cursor:pointer;">Download PDF</button></div>
+
+<script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+<script src="https://unpkg.com/@tmcw/togeojson"></script>
+<script src="https://unpkg.com/shpjs@latest/dist/shp.min.js"></script>
+<script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+        <script src="data/RDTRMALUK_1.js"></script>
+        <script src="data/RDTRTALIWANG_2.js"></script>
+        <script src="data/RTRWSUMBAWABARAT20202040_3.js"></script>
+        <script src="data/LSD_Kabupaten_Sumbawa_Barat_4.js"></script>
+        <script src="data/LP2BSUMBAWABARAT_5.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-8.751833994359549,116.84490889479571],[-8.742853030224442,116.86304092978162]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var title = new L.Control({'position':'topright'});
+        title.onAdd = function (map) {
+            this._div = L.DomUtil.create('div', 'info');
+            this.update();
+            return this._div;
+        };
+        title.update = function () {
+            this._div.innerHTML = '<h2>PETA INFORMASI TATA RUANG KABUPATEN SUMBAWA BARAT</h2>';
+        };
+        title.addTo(map);
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleSatellite_0;
+        map.addLayer(layer_GoogleSatellite_0);
+        function pop_RDTRMALUK_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NAMOBJ'] !== null ? autolinker.link(String(feature.properties['NAMOBJ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			// popup bawaan dinonaktifkan
+        }
+
+        function style_RDTRMALUK_1_0(feature) {
+            switch(String(feature.properties['NAMOBJ'])) {
+                case 'Badan Air':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(129,236,132,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Badan Jalan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(202,176,116,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Hortikultura':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(95,131,210,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Produksi Tetap':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(99,238,77,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Instalasi Pengolahan Air Limbah (IPAL)':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(183,200,115,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Instalasi Pengolahan Air Minum (IPAM)':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(142,140,238,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Jalur Hijau':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(100,119,228,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pariwisata':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(129,239,186,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pemakaman':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,203,205,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pembangkitan Tenaga Listrik':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(200,101,180,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pengelolaan Persampahan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,202,22,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perdagangan dan Jasa Skala Kota':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(214,105,77,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perdagangan dan Jasa Skala SWP':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(220,26,214,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perdagangan dan Jasa Skala WP':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,22,111,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pergudangan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(237,64,58,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perikanan Budi Daya':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(104,223,205,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perkantoran':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,107,233,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perkebunan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(155,231,88,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perlindungan Setempat':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(228,89,177,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pertahanan dan Keamanan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(172,30,233,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Rendah':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(68,236,183,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Sedang':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(108,201,125,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Tinggi':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(133,237,88,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Rimba Kota':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(128,65,235,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala Kecamatan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(67,36,205,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala Kelurahan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(80,214,127,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala Kota':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(26,157,227,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala RW':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(37,122,212,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kecamatan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,152,80,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kelurahan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(52,205,240,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kota':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(220,137,89,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman RW':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(162,220,63,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Wisata Alam':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(210,68,110,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Tanaman Pangan':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(237,222,127,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Transportasi':
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(159,102,208,0.5)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_RDTRMALUK_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(222,131,143,0.5)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RDTRMALUK_1');
+        map.getPane('pane_RDTRMALUK_1').style.zIndex = 401;
+        map.getPane('pane_RDTRMALUK_1').style['mix-blend-mode'] = 'normal';
+        var layer_RDTRMALUK_1 = new L.geoJson(json_RDTRMALUK_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RDTRMALUK_1',
+            layerName: 'layer_RDTRMALUK_1',
+            pane: 'pane_RDTRMALUK_1',
+            onEachFeature: pop_RDTRMALUK_1,
+            style: style_RDTRMALUK_1_0,
+        });
+        bounds_group.addLayer(layer_RDTRMALUK_1);
+        map.addLayer(layer_RDTRMALUK_1);
+        function pop_RDTRTALIWANG_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NAMAOBJ'] !== null ? autolinker.link(String(feature.properties['NAMAOBJ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			// popup bawaan dinonaktifkan
+        }
+
+        function style_RDTRTALIWANG_2_0(feature) {
+            switch(String(feature.properties['NAMAOBJ'])) {
+                case 'Badan Air':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,173,34,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Badan Jalan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(26,234,64,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Cagar Budaya':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(161,129,225,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Campuran Intensitas Menengah/Sedang':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,167,208,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Campuran Intensitas Tinggi':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,135,141,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Ekosistem Mangrove':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(116,208,159,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Hortikultura':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,201,115,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Lindung':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(54,207,41,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Produksi Terbatas':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,108,233,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Hutan Produksi Tetap':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(122,212,97,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Imbuhan Air Tanah':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(239,70,28,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Instalasi Pengolahan Air Minum (IPAM)':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(107,115,227,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Jalur Hijau':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(229,229,135,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Peruntukan Industri':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(187,210,118,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pariwisata':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,41,143,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pemakaman':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(226,175,99,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pembangkitan Tenaga Listrik':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(79,151,233,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pengelolaan Persampahan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(180,227,103,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perdagangan dan Jasa Skala Kota':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(80,42,229,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perdagangan dan Jasa Skala SWP':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(206,97,43,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perdagangan dan Jasa Skala WP':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(94,84,234,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pergudangan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(215,203,126,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perikanan Budi Daya':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(233,139,220,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perkantoran':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(162,226,128,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perkebunan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(206,115,157,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perlindungan Setempat':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(214,33,166,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Pertahanan dan Keamanan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(218,50,106,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Rendah':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,25,68,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Sangat Rendah':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(136,235,43,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Sedang':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(75,209,173,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Perumahan Kepadatan Tinggi':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(99,200,104,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Peruntukan Pertambangan Batuan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(70,214,195,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Peternakan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(90,203,158,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Rimba Kota':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(135,59,222,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala Kecamatan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(182,93,215,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala Kelurahan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(123,152,209,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala Kota':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(129,188,228,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'SPU Skala RW':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(221,38,221,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kelurahan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(170,111,209,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Kota':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(105,192,205,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman RW':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(109,227,148,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Wisata Alam':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(237,131,38,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Tanaman Pangan':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(222,49,37,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Transportasi':
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(134,153,228,0.5)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_RDTRTALIWANG_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(99,223,223,0.5)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RDTRTALIWANG_2');
+        map.getPane('pane_RDTRTALIWANG_2').style.zIndex = 402;
+        map.getPane('pane_RDTRTALIWANG_2').style['mix-blend-mode'] = 'normal';
+        var layer_RDTRTALIWANG_2 = new L.geoJson(json_RDTRTALIWANG_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RDTRTALIWANG_2',
+            layerName: 'layer_RDTRTALIWANG_2',
+            pane: 'pane_RDTRTALIWANG_2',
+            onEachFeature: pop_RDTRTALIWANG_2,
+            style: style_RDTRTALIWANG_2_0,
+        });
+        bounds_group.addLayer(layer_RDTRTALIWANG_2);
+        map.addLayer(layer_RDTRTALIWANG_2);
+        function pop_RTRWSUMBAWABARAT20202040_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NAMOBJ'] !== null ? autolinker.link(String(feature.properties['NAMOBJ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			// popup bawaan dinonaktifkan
+        }
+
+        function style_RTRWSUMBAWABARAT20202040_3_0(feature) {
+            switch(String(feature.properties['NAMOBJ'])) {
+                case 'Kawasan Ekosistem Mangrove':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(29,107,14,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Hortikultura':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,184,119,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Hutan Lindung':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(20,160,119,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Hutan Produksi Terbatas':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(180,217,21,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Hutan Produksi Tetap':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(139,163,39,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Imbuhan Air Tanah':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(184,151,224,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Perikanan Budidaya':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(84,87,218,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Perkebunan':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(242,114,41,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Permukiman Pedesaan':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(162,28,28,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Permukiman Perkotaan':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(217,9,129,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Peruntukan Industri':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(96,6,144,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Peternakan':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(218,101,23,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Sekitar Danau atau Waduk':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(105,225,203,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Suaka Alam (KSA)':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(27,93,47,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Kawasan Tanaman Pangan':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(4,208,92,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Sempadan Pantai':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(144,240,229,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Sempadan Sungai':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(63,207,178,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Suaka Pesisir':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(52,128,177,0.5)',
+                interactive: true,
+            }
+                    break;
+                case 'Taman Wisata Alam':
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(23,217,239,0.5)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(172,114,213,0.5)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RTRWSUMBAWABARAT20202040_3');
+        map.getPane('pane_RTRWSUMBAWABARAT20202040_3').style.zIndex = 403;
+        map.getPane('pane_RTRWSUMBAWABARAT20202040_3').style['mix-blend-mode'] = 'normal';
+        var layer_RTRWSUMBAWABARAT20202040_3 = new L.geoJson(json_RTRWSUMBAWABARAT20202040_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RTRWSUMBAWABARAT20202040_3',
+            layerName: 'layer_RTRWSUMBAWABARAT20202040_3',
+            pane: 'pane_RTRWSUMBAWABARAT20202040_3',
+            onEachFeature: pop_RTRWSUMBAWABARAT20202040_3,
+            style: style_RTRWSUMBAWABARAT20202040_3_0,
+        });
+        bounds_group.addLayer(layer_RTRWSUMBAWABARAT20202040_3);
+        map.addLayer(layer_RTRWSUMBAWABARAT20202040_3);
+        function pop_LSD_Kabupaten_Sumbawa_Barat_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LSD'] !== null ? autolinker.link(String(feature.properties['LSD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			// popup bawaan dinonaktifkan
+        }
+
+        function style_LSD_Kabupaten_Sumbawa_Barat_4_0() {
+            return {
+                pane: 'pane_LSD_Kabupaten_Sumbawa_Barat_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,61,25,0.5)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LSD_Kabupaten_Sumbawa_Barat_4');
+        map.getPane('pane_LSD_Kabupaten_Sumbawa_Barat_4').style.zIndex = 404;
+        map.getPane('pane_LSD_Kabupaten_Sumbawa_Barat_4').style['mix-blend-mode'] = 'normal';
+        var layer_LSD_Kabupaten_Sumbawa_Barat_4 = new L.geoJson(json_LSD_Kabupaten_Sumbawa_Barat_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LSD_Kabupaten_Sumbawa_Barat_4',
+            layerName: 'layer_LSD_Kabupaten_Sumbawa_Barat_4',
+            pane: 'pane_LSD_Kabupaten_Sumbawa_Barat_4',
+            onEachFeature: pop_LSD_Kabupaten_Sumbawa_Barat_4,
+            style: style_LSD_Kabupaten_Sumbawa_Barat_4_0,
+        });
+        bounds_group.addLayer(layer_LSD_Kabupaten_Sumbawa_Barat_4);
+        map.addLayer(layer_LSD_Kabupaten_Sumbawa_Barat_4);
+        function pop_LP2BSUMBAWABARAT_5(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Keterangan'] !== null ? autolinker.link(String(feature.properties['Keterangan']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			// popup bawaan dinonaktifkan
+        }
+
+        function style_LP2BSUMBAWABARAT_5_0() {
+            return {
+                pane: 'pane_LP2BSUMBAWABARAT_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.5)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,235,15,0.5)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LP2BSUMBAWABARAT_5');
+        map.getPane('pane_LP2BSUMBAWABARAT_5').style.zIndex = 405;
+        map.getPane('pane_LP2BSUMBAWABARAT_5').style['mix-blend-mode'] = 'normal';
+        var layer_LP2BSUMBAWABARAT_5 = new L.geoJson(json_LP2BSUMBAWABARAT_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LP2BSUMBAWABARAT_5',
+            layerName: 'layer_LP2BSUMBAWABARAT_5',
+            pane: 'pane_LP2BSUMBAWABARAT_5',
+            onEachFeature: pop_LP2BSUMBAWABARAT_5,
+            style: style_LP2BSUMBAWABARAT_5_0,
+        });
+        bounds_group.addLayer(layer_LP2BSUMBAWABARAT_5);
+        map.addLayer(layer_LP2BSUMBAWABARAT_5);
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+            {label: '<img src="legend/LP2BSUMBAWABARAT_5.png" /> LP2B SUMBAWA BARAT', layer: layer_LP2BSUMBAWABARAT_5},
+            {label: '<img src="legend/LSD_Kabupaten_Sumbawa_Barat_4.png" /> LSD_Kabupaten_Sumbawa_Barat', layer: layer_LSD_Kabupaten_Sumbawa_Barat_4},
+            {label: 'RTRW SUMBAWA BARAT 2020-2040<br /><table><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanEkosistemMangrove0.png" /></td><td>Kawasan Ekosistem Mangrove</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanHortikultura1.png" /></td><td>Kawasan Hortikultura</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanHutanLindung2.png" /></td><td>Kawasan Hutan Lindung</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanHutanProduksiTerbatas3.png" /></td><td>Kawasan Hutan Produksi Terbatas</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanHutanProduksiTetap4.png" /></td><td>Kawasan Hutan Produksi Tetap</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanImbuhanAirTanah5.png" /></td><td>Kawasan Imbuhan Air Tanah</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanPerikananBudidaya6.png" /></td><td>Kawasan Perikanan Budidaya</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanPerkebunan7.png" /></td><td>Kawasan Perkebunan</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanPermukimanPedesaan8.png" /></td><td>Kawasan Permukiman Pedesaan</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanPermukimanPerkotaan9.png" /></td><td>Kawasan Permukiman Perkotaan</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanPeruntukanIndustri10.png" /></td><td>Kawasan Peruntukan Industri</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanPeternakan11.png" /></td><td>Kawasan Peternakan</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanSekitarDanauatauWaduk12.png" /></td><td>Kawasan Sekitar Danau atau Waduk</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanSuakaAlamKSA13.png" /></td><td>Kawasan Suaka Alam (KSA)</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_KawasanTanamanPangan14.png" /></td><td>Kawasan Tanaman Pangan</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_SempadanPantai15.png" /></td><td>Sempadan Pantai</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_SempadanSungai16.png" /></td><td>Sempadan Sungai</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_SuakaPesisir17.png" /></td><td>Suaka Pesisir</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_TamanWisataAlam18.png" /></td><td>Taman Wisata Alam</td></tr><tr><td style="text-align: center;"><img src="legend/RTRWSUMBAWABARAT20202040_3_19.png" /></td><td></td></tr></table>', layer: layer_RTRWSUMBAWABARAT20202040_3},
+            {label: 'RDTR TALIWANG<br /><table><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_BadanAir0.png" /></td><td>Badan Air</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_BadanJalan1.png" /></td><td>Badan Jalan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_CagarBudaya2.png" /></td><td>Cagar Budaya</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_CampuranIntensitasMenengahSedang3.png" /></td><td>Campuran Intensitas Menengah/Sedang</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_CampuranIntensitasTinggi4.png" /></td><td>Campuran Intensitas Tinggi</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_EkosistemMangrove5.png" /></td><td>Ekosistem Mangrove</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Hortikultura6.png" /></td><td>Hortikultura</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_HutanLindung7.png" /></td><td>Hutan Lindung</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_HutanProduksiTerbatas8.png" /></td><td>Hutan Produksi Terbatas</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_HutanProduksiTetap9.png" /></td><td>Hutan Produksi Tetap</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_ImbuhanAirTanah10.png" /></td><td>Imbuhan Air Tanah</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_InstalasiPengolahanAirMinumIPAM11.png" /></td><td>Instalasi Pengolahan Air Minum (IPAM)</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_JalurHijau12.png" /></td><td>Jalur Hijau</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_KawasanPeruntukanIndustri13.png" /></td><td>Kawasan Peruntukan Industri</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Pariwisata14.png" /></td><td>Pariwisata</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Pemakaman15.png" /></td><td>Pemakaman</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PembangkitanTenagaListrik16.png" /></td><td>Pembangkitan Tenaga Listrik</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PengelolaanPersampahan17.png" /></td><td>Pengelolaan Persampahan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerdagangandanJasaSkalaKota18.png" /></td><td>Perdagangan dan Jasa Skala Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerdagangandanJasaSkalaSWP19.png" /></td><td>Perdagangan dan Jasa Skala SWP</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerdagangandanJasaSkalaWP20.png" /></td><td>Perdagangan dan Jasa Skala WP</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Pergudangan21.png" /></td><td>Pergudangan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerikananBudiDaya22.png" /></td><td>Perikanan Budi Daya</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Perkantoran23.png" /></td><td>Perkantoran</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Perkebunan24.png" /></td><td>Perkebunan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerlindunganSetempat25.png" /></td><td>Perlindungan Setempat</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PertahanandanKeamanan26.png" /></td><td>Pertahanan dan Keamanan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerumahanKepadatanRendah27.png" /></td><td>Perumahan Kepadatan Rendah</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerumahanKepadatanSangatRendah28.png" /></td><td>Perumahan Kepadatan Sangat Rendah</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerumahanKepadatanSedang29.png" /></td><td>Perumahan Kepadatan Sedang</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PerumahanKepadatanTinggi30.png" /></td><td>Perumahan Kepadatan Tinggi</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_PeruntukanPertambanganBatuan31.png" /></td><td>Peruntukan Pertambangan Batuan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Peternakan32.png" /></td><td>Peternakan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_RimbaKota33.png" /></td><td>Rimba Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_SPUSkalaKecamatan34.png" /></td><td>SPU Skala Kecamatan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_SPUSkalaKelurahan35.png" /></td><td>SPU Skala Kelurahan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_SPUSkalaKota36.png" /></td><td>SPU Skala Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_SPUSkalaRW37.png" /></td><td>SPU Skala RW</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_TamanKelurahan38.png" /></td><td>Taman Kelurahan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_TamanKota39.png" /></td><td>Taman Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_TamanRW40.png" /></td><td>Taman RW</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_TamanWisataAlam41.png" /></td><td>Taman Wisata Alam</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_TanamanPangan42.png" /></td><td>Tanaman Pangan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_Transportasi43.png" /></td><td>Transportasi</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRTALIWANG_2_44.png" /></td><td></td></tr></table>', layer: layer_RDTRTALIWANG_2},
+            {label: 'RDTR MALUK<br /><table><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_BadanAir0.png" /></td><td>Badan Air</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_BadanJalan1.png" /></td><td>Badan Jalan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Hortikultura2.png" /></td><td>Hortikultura</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_HutanProduksiTetap3.png" /></td><td>Hutan Produksi Tetap</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_InstalasiPengolahanAirLimbahIPAL4.png" /></td><td>Instalasi Pengolahan Air Limbah (IPAL)</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_InstalasiPengolahanAirMinumIPAM5.png" /></td><td>Instalasi Pengolahan Air Minum (IPAM)</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_JalurHijau6.png" /></td><td>Jalur Hijau</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Pariwisata7.png" /></td><td>Pariwisata</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Pemakaman8.png" /></td><td>Pemakaman</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PembangkitanTenagaListrik9.png" /></td><td>Pembangkitan Tenaga Listrik</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PengelolaanPersampahan10.png" /></td><td>Pengelolaan Persampahan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerdagangandanJasaSkalaKota11.png" /></td><td>Perdagangan dan Jasa Skala Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerdagangandanJasaSkalaSWP12.png" /></td><td>Perdagangan dan Jasa Skala SWP</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerdagangandanJasaSkalaWP13.png" /></td><td>Perdagangan dan Jasa Skala WP</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Pergudangan14.png" /></td><td>Pergudangan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerikananBudiDaya15.png" /></td><td>Perikanan Budi Daya</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Perkantoran16.png" /></td><td>Perkantoran</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Perkebunan17.png" /></td><td>Perkebunan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerlindunganSetempat18.png" /></td><td>Perlindungan Setempat</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PertahanandanKeamanan19.png" /></td><td>Pertahanan dan Keamanan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerumahanKepadatanRendah20.png" /></td><td>Perumahan Kepadatan Rendah</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerumahanKepadatanSedang21.png" /></td><td>Perumahan Kepadatan Sedang</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_PerumahanKepadatanTinggi22.png" /></td><td>Perumahan Kepadatan Tinggi</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_RimbaKota23.png" /></td><td>Rimba Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_SPUSkalaKecamatan24.png" /></td><td>SPU Skala Kecamatan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_SPUSkalaKelurahan25.png" /></td><td>SPU Skala Kelurahan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_SPUSkalaKota26.png" /></td><td>SPU Skala Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_SPUSkalaRW27.png" /></td><td>SPU Skala RW</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_TamanKecamatan28.png" /></td><td>Taman Kecamatan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_TamanKelurahan29.png" /></td><td>Taman Kelurahan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_TamanKota30.png" /></td><td>Taman Kota</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_TamanRW31.png" /></td><td>Taman RW</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_TamanWisataAlam32.png" /></td><td>Taman Wisata Alam</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_TanamanPangan33.png" /></td><td>Tanaman Pangan</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_Transportasi34.png" /></td><td>Transportasi</td></tr><tr><td style="text-align: center;"><img src="legend/RDTRMALUK_1_35.png" /></td><td></td></tr></table>', layer: layer_RDTRMALUK_1},
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+var uploadLayer;
+
+document.getElementById('uploadFile')
+.addEventListener('change', function(e){
+
+    const file = e.target.files[0];
+
+    if(!file) return;
+
+    const ext =
+    file.name.split('.').pop().toLowerCase();
+
+    if(ext === 'kml'){
+
+        const reader = new FileReader();
+
+        reader.onload = function(evt){
+
+            const parser = new DOMParser();
+
+            const kml =
+            parser.parseFromString(
+                evt.target.result,
+                'text/xml'
+            );
+
+            const geojson =
+            toGeoJSON.kml(kml);
+
+            if(uploadLayer){
+                map.removeLayer(uploadLayer);
+            }
+
+            uploadLayer =
+            L.geoJSON(geojson,{
+                style:{
+                    color:'red',
+                    weight:3,
+                    fillOpacity:0.3
+                }
+            }).addTo(map);
+
+            map.fitBounds(uploadLayer.getBounds()); runAnalysis(uploadLayer.toGeoJSON());
+
+        };
+
+        reader.readAsText(file);
+
+    }
+
+    if(ext === 'zip'){
+
+        const reader =
+        new FileReader();
+
+        reader.onload =
+        function(evt){
+
+            shp(evt.target.result)
+            .then(function(geojson){
+
+                if(uploadLayer){
+                    map.removeLayer(uploadLayer);
+                }
+
+                uploadLayer =
+                L.geoJSON(geojson,{
+                    style:{
+                        color:'red',
+                        weight:3,
+                        fillOpacity:0.3
+                    }
+                }).addTo(map);
+
+                map.fitBounds(uploadLayer.getBounds());
+                runAnalysis(uploadLayer.toGeoJSON());
+            });
+
+        };
+
+        reader.readAsArrayBuffer(file);
+
+    }
+
+});
+
+        
+
+
+var uploadLayer=null;
+function fmt(a){return Number(a).toLocaleString('id-ID',{maximumFractionDigits:0})+' m²';}
+function runAnalysis(geojson){
+
+ window.lastUploadedFeature = geojson;
+ setTimeout(function(){
+   if(typeof drawAnalysisConnector==='function'){
+      drawAnalysisConnector(geojson);
+   }
+ },300);
+
+ const uploadFlat=turf.flatten(geojson);
+ let total=0;
+ uploadFlat.features.forEach(f=>{try{total+=turf.area(f)}catch(e){}});
+
+ function fmt2(a){
+   if(a>=10000) return (a/10000).toFixed(2)+' Ha';
+   return Math.round(a)+' m²';
+ }
+
+ function collect(layer,field,prefix){
+   let found=[];
+   layer.eachLayer(function(l){
+      let luas=0;
+      let zona=l.toGeoJSON();
+      uploadFlat.features.forEach(function(f){
+         try{
+           if(turf.booleanIntersects(f,zona)){
+             let inter=turf.intersect(f,zona);
+             if(inter) luas+=turf.area(inter);
+           }
+         }catch(e){}
+      });
+      if(luas>0) found.push({nama:prefix+(l.feature.properties[field]||'-'),luas:luas});
+   });
+   found.sort((a,b)=>b.luas-a.luas);
+   return found;
+ }
+
+ let rtrw=collect(layer_RTRWSUMBAWABARAT20202040_3,'NAMOBJ','');
+ let rdtr=[...collect(layer_RDTRTALIWANG_2,'NAMAOBJ','RDTR Taliwang - '),...collect(layer_RDTRMALUK_1,'NAMOBJ','RDTR Maluk - ')];
+ rdtr.sort((a,b)=>b.luas-a.luas);
+
+ let lp2b='TIDAK';
+ if(collect(layer_LP2BSUMBAWABARAT_5,'Keterangan','').length>0) lp2b='YA';
+ let lsd='TIDAK';
+ if(collect(layer_LSD_Kabupaten_Sumbawa_Barat_4,'LSD','').length>0) lsd='YA';
+
+ let h='';
+ h+='<b>Luas Bidang Upload :</b> '+fmt2(total)+'<hr>';
+
+ h+='<b>RTRW Kabupaten Sumbawa Barat</b><br>';
+ if(rtrw.length){
+   rtrw.forEach(z=>{
+      h+='• '+z.nama+' ('+fmt2(z.luas)+' | '+((z.luas/total)*100).toFixed(1)+'%)<br>';
+   });
+ } else h+='Tidak beririsan';
+ h+='<hr>';
+
+ h+='<b>RDTR</b><br>';
+ if(rdtr.length){
+   rdtr.forEach(z=>{
+      h+='• '+z.nama+' ('+fmt2(z.luas)+' | '+((z.luas/total)*100).toFixed(1)+'%)<br>';
+   });
+ } else h+='Tidak berada pada wilayah RDTR';
+ h+='<hr>';
+
+ h+='<b>LP2B</b> : '+lp2b+'<br>';
+ h+='<b>LSD</b> : '+lsd+'<hr>';
+
+
+ document.getElementById('analysisPanel').style.display='block';
+ document.getElementById('analysisContent').innerHTML=h;
+}
+
+/* ===== IDENTIFIKASI TATA RUANG SAAT KLIK PETA ===== */
+function cekLayerPoint(layer, point, judul, field, hasil){
+    layer.eachLayer(function(l){
+        try{
+            let geojson = l.toGeoJSON();
+            if (turf.booleanPointInPolygon(point, geojson)){
+                hasil.push(`<b>${judul}</b><br>${geojson.properties[field]}`);
+            }
+        }catch(err){}
+    });
+}
+
+
+function identifikasiLokasi(latlng){
+
+    const pt = turf.point([latlng.lng, latlng.lat]);
+
+    let rtrw = "Tidak ditemukan";
+    let rdtr = "Tidak berada pada wilayah RDTR";
+    let lsd = "TIDAK";
+    let lp2b = "TIDAK";
+
+    try{
+        layer_RTRWSUMBAWABARAT20202040_3.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ rtrw=g.properties.NAMOBJ; }
+        });
+    }catch(e){}
+
+    try{
+        layer_RDTRTALIWANG_2.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ rdtr="RDTR Kecamatan Taliwang<br>Zona : "+g.properties.NAMAOBJ; }
+        });
+    }catch(e){}
+
+    try{
+        layer_RDTRMALUK_1.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ rdtr="RDTR Kecamatan Maluk<br>Zona : "+g.properties.NAMOBJ; }
+        });
+    }catch(e){}
+
+    try{
+        layer_LSD_Kabupaten_Sumbawa_Barat_4.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ lsd="YA"; }
+        });
+    }catch(e){}
+
+    try{
+        layer_LP2BSUMBAWABARAT_5.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ lp2b="YA"; }
+        });
+    }catch(e){}
+
+    const isi = `
+    <div style="min-width:340px">
+    <h3 style="margin-bottom:10px">IDENTIFIKASI SPASIAL</h3>
+
+    <b>Koordinat</b><br>
+    ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}
+    <hr>
+
+    <b>RTRW Kabupaten Sumbawa Barat</b><br>
+    ${rtrw}
+    <hr>
+
+    <b>RDTR</b><br>
+    ${rdtr}
+    <hr>
+
+    <b>LP2B</b><br>
+    ${lp2b}
+    <hr>
+
+    <b>LSD</b><br>
+    ${lsd}
+    <hr>
+
+    <div style="font-size:11px;color:#666">
+    Informasi ini merupakan hasil identifikasi spasial dan bukan merupakan produk hukum.
+    </div>
+    </div>`;
+
+    L.popup().setLatLng(latlng).setContent(isi).openOn(map);
+}
+
+map.on('click', function(e){
+    identifikasiLokasi(e.latlng);
+});
+
+
+
+function cekLayerPoint(layer, point, judul, field, hasil){
+    layer.eachLayer(function(l){
+        try{
+            let geojson = l.toGeoJSON();
+            if (turf.booleanPointInPolygon(point, geojson)){
+                hasil.push("<b>"+judul+"</b><br>"+(geojson.properties[field] || "YA"));
+            }
+        }catch(err){}
+    });
+}
+
+
+function identifikasiLokasi(latlng){
+
+    const pt = turf.point([latlng.lng, latlng.lat]);
+
+    let rtrw = "Tidak ditemukan";
+    let rdtr = "Tidak berada pada wilayah RDTR";
+    let lsd = "TIDAK";
+    let lp2b = "TIDAK";
+
+    try{
+        layer_RTRWSUMBAWABARAT20202040_3.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ rtrw=g.properties.NAMOBJ; }
+        });
+    }catch(e){}
+
+    try{
+        layer_RDTRTALIWANG_2.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ rdtr="RDTR Kecamatan Taliwang<br>Zona : "+g.properties.NAMAOBJ; }
+        });
+    }catch(e){}
+
+    try{
+        layer_RDTRMALUK_1.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ rdtr="RDTR Kecamatan Maluk<br>Zona : "+g.properties.NAMOBJ; }
+        });
+    }catch(e){}
+
+    try{
+        layer_LSD_Kabupaten_Sumbawa_Barat_4.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ lsd="YA"; }
+        });
+    }catch(e){}
+
+    try{
+        layer_LP2BSUMBAWABARAT_5.eachLayer(function(l){
+            let g=l.toGeoJSON();
+            if(turf.booleanPointInPolygon(pt,g)){ lp2b="YA"; }
+        });
+    }catch(e){}
+
+    const isi = `
+    <div style="min-width:340px">
+    <h3 style="margin-bottom:10px">IDENTIFIKASI SPASIAL</h3>
+
+    <b>Koordinat</b><br>
+    ${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}
+    <hr>
+
+    <b>RTRW Kabupaten Sumbawa Barat</b><br>
+    ${rtrw}
+    <hr>
+
+    <b>RDTR</b><br>
+    ${rdtr}
+    <hr>
+
+    <b>LP2B</b><br>
+    ${lp2b}
+    <hr>
+
+    <b>LSD</b><br>
+    ${lsd}
+    <hr>
+
+    <div style="font-size:11px;color:#666">
+    Informasi ini merupakan hasil identifikasi spasial dan bukan merupakan produk hukum.
+    </div>
+    </div>`;
+
+    L.popup().setLatLng(latlng).setContent(isi).openOn(map);
+}
+
+map.on('click', function(e){
+    identifikasiLokasi(e.latlng);
+});
+
+
+</script>        
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+document.addEventListener("click",function(e){if(e.target&&e.target.id==="downloadPdfBtn"){const {jsPDF}=window.jspdf;const pdf=new jsPDF();pdf.setFontSize(14);pdf.text("HASIL IDENTIFIKASI SPASIAL",10,15);const txt=document.getElementById("analysisContent")?document.getElementById("analysisContent").innerText:"";const lines=pdf.splitTextToSize(txt,180);pdf.setFontSize(10);pdf.text(lines,10,25);pdf.save("hasil_identifikasi_spasial.pdf");}});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+document.addEventListener('click', async function(e){
+ if(e.target && e.target.id==='downloadPdfBtn'){
+   const {jsPDF}=window.jspdf;
+   const pdf=new jsPDF('p','mm','a4');
+   pdf.setFontSize(14);
+   pdf.text('HASIL IDENTIFIKASI SPASIAL',10,12);
+
+   try{
+      const canvas=await html2canvas(document.getElementById('map'));
+      const img=canvas.toDataURL('image/jpeg',0.9);
+      pdf.addImage(img,'JPEG',10,18,190,90);
+   }catch(err){}
+
+   const txt=(document.getElementById('analysisContent')?.innerText||'')
+      .replace(/Kesimpulan[\s\S]*/i,'');
+
+   const lines=pdf.splitTextToSize(txt,180);
+   pdf.setFontSize(10);
+   pdf.text(lines,10,115);
+
+   pdf.save('hasil_identifikasi_spasial.pdf');
+ }
+});
+</script>
+
+<script>
+window.lastUploadedFeature=null;
+
+function drawAnalysisConnector(feature){
+ try{
+   if(!feature || !window.map) return;
+   const svg=document.getElementById('analysisConnector');
+   const panel=document.getElementById('analysisPanel');
+   if(!svg || !panel || panel.style.display==='none') return;
+
+   const centroid=turf.centroid(feature);
+   const latlng=L.latLng(
+      centroid.geometry.coordinates[1],
+      centroid.geometry.coordinates[0]
+   );
+
+   const pt=map.latLngToContainerPoint(latlng);
+   const rect=panel.getBoundingClientRect();
+   const mapRect=map.getContainer().getBoundingClientRect();
+
+   const startX=rect.left-mapRect.left;
+   const startY=rect.top+rect.height/2-mapRect.top;
+
+   svg.innerHTML = `
+<defs>
+ <filter id="shadow">
+   <feDropShadow dx="0" dy="0" stdDeviation="1"/>
+ </filter>
+</defs>
+
+<line x1="${startX}" y1="${startY}"
+      x2="${pt.x}" y2="${pt.y}"
+      stroke="#ffffff"
+      stroke-width="3"
+      filter="url(#shadow)"/>
+
+<circle cx="${pt.x}" cy="${pt.y}"
+        r="6"
+        fill="#ffffff"
+        stroke="#5f6368"
+        stroke-width="2"/>
+`;
+ }catch(e){console.log(e);}
+}
+
+map.on('zoomend moveend',function(){
+ if(window.lastUploadedFeature){
+   drawAnalysisConnector(window.lastUploadedFeature);
+ }
+});
+
+setInterval(function(){
+ if(window.lastUploadedFeature &&
+    document.getElementById('analysisPanel') &&
+    document.getElementById('analysisPanel').style.display!=='none'){
+    drawAnalysisConnector(window.lastUploadedFeature);
+ }
+},1000);
+</script>
+</body>
+
+
+</html>
